@@ -128,6 +128,8 @@ Confirm the scenario with the user. Also ask for the folder to use and the UI la
    git diff <old commit>..HEAD -- .env.example config/config.example.yaml docker-compose.yml
    ```
    If new variables or settings appear, propose adding them to the user's `.env` / `config/config.yaml`. Do not overwrite those files.
+   Since v1.111 the gateway runs as user 65532, not root. On a Linux host, make sure `config/config.yaml` and
+   `config/custom_callbacks.py` are readable by other users (`chmod o+r`).
 6. Rebuild and restart only the gateway. Migrations run automatically at startup:
    ```bash
    docker compose build litellm
@@ -151,11 +153,10 @@ Confirm the scenario with the user. Also ask for the folder to use and the UI la
    FROM ghcr.io/berriai/litellm:<pinned-version>
 
    ARG LITELLM_UI_LANG=zh-TW
-   COPY zhtw/ /zhtw/
-   RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /zhtw/patch_ui.py && rm -rf /zhtw
+   COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+   RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /tmp/zhtw/patch_ui.py && rm -rf /tmp/zhtw
    ```
-   On a non-root variant, if the build fails with a permission error, add `USER root` before `RUN`
-   and restore the original `USER` after it.
+   LiteLLM images run as the unprivileged user 65532 since v1.111; the snippet also works on older root images.
 5. Point the service at the new image and change nothing else:
    - Compose: replace `image: ghcr.io/berriai/litellm:…` with
      `build: { context: ., args: { LITELLM_UI_LANG: <lang> } }` and `image: litellm-i18n:<version>-<lang>`.

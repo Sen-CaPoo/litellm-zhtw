@@ -2,7 +2,7 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.108.3-5b5bd6)
+![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.115.1-5b5bd6)
 ![UI languages](https://img.shields.io/badge/UI_languages-5-0f766e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -51,7 +51,7 @@ docker build --build-arg LITELLM_UI_LANG=ja -t litellm-i18n:ja .
 
 `ja` は `en`、`ko`、`zh-CN`、または `zh-TW` に置き換えられます。現在公式 LiteLLM イメージを使用している場所で生成されたイメージを使用してください。既存の LiteLLM コマンド、設定、データベース、環境変数はそのまま利用できます。
 
-このリポジトリでは現在、ベースイメージを `ghcr.io/berriai/litellm:v1.108.3` に固定しています。別の LiteLLM リリースを使用するには、`FROM` 行だけを [`Dockerfile`](Dockerfile) で変更してから、再ビルドして Admin UI を確認してください。
+このリポジトリでは現在、ベースイメージを `ghcr.io/berriai/litellm:v1.115.1` に固定しています。別の LiteLLM リリースを使用するには、`FROM` 行だけを [`Dockerfile`](Dockerfile) で変更してから、再ビルドして Admin UI を確認してください。
 
 ### 同梱の Docker Compose サンプルを使う
 
@@ -91,8 +91,8 @@ docker compose up -d litellm
 FROM ghcr.io/berriai/litellm:<your-version>
 
 ARG LITELLM_UI_LANG=zh-TW
-COPY zhtw/ /zhtw/
-RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /zhtw/patch_ui.py && rm -rf /zhtw
+COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /tmp/zhtw/patch_ui.py && rm -rf /tmp/zhtw
 ```
 
 希望する言語でビルドします。
@@ -106,9 +106,10 @@ docker build --build-arg LITELLM_UI_LANG=ko -t my-litellm:ko .
 ## 仕組み
 
 1. [`patch_ui.py`](zhtw/patch_ui.py) は、イメージビルド時に `LITELLM_UI_LANG` に基づいて 1 つの辞書を選択します。
-2. 辞書と [`inject.js`](zhtw/inject.js) を、エクスポートされたすべての LiteLLM UI HTML ファイルに埋め込み、ページ言語を設定します。
-3. ブラウザでは、完全一致するテキストと一般的な属性を翻訳します。`MutationObserver` は後から描画される UI コンテンツも処理します。
-4. `Page 2 of 5` のような動的な件数表示には、同じ辞書ファイルに保存された言語別テンプレートを使用します。
+2. LiteLLM 内蔵の i18next テキストリソースを、`{{count}} models` のようなテンプレートも含めて直接翻訳します。LiteLLM v1.110 以降、UI テキストの大部分はこのリソースに含まれます。
+3. 辞書と [`inject.js`](zhtw/inject.js) を、エクスポートされたすべての LiteLLM UI HTML ファイルに埋め込み、ページ言語を設定します。
+4. ブラウザでは、残りの完全一致するテキストと一般的な属性を翻訳します。`MutationObserver` は後から描画される UI コンテンツも処理します。
+5. `Page 2 of 5` のような動的な件数表示には、同じ辞書ファイルに保存された言語別テンプレートを使用します。
 
 LiteLLM UI HTML ファイルが見つからない場合、ビルドは停止します。これにより、上流のディレクトリ変更を翻訳されていないイメージを暗黙に生成するのではなく、アップグレード時に検出できます。
 
@@ -143,12 +144,12 @@ LiteLLM UI HTML ファイルが見つからない場合、ビルドは停止し�
 python scripts/validate_i18n.py
 ```
 
-現在の辞書は LiteLLM `v1.108.3` に同梱される UI を対象としています。新しい LiteLLM バージョンでは新しい英語文字列が追加されることがあり、すべての辞書にキーを追加するまで、それらの文字列は英語のままです。
+現在の辞書は LiteLLM `v1.115.1` に同梱される UI を対象としています。新しい LiteLLM バージョンでは新しい英語文字列が追加されることがあり、すべての辞書にキーを追加するまで、それらの文字列は英語のままです。
 
 ## トラブルシューティング
 
 - **UI が以前の言語のまま:** イメージを再ビルドし、コンテナを再作成してから、ブラウザをハードリフレッシュしてください。
-- **一部のテキストしか翻訳されない:** 選択した辞書に正確な英語テキストがキーとして存在することを確認してください。300 文字を超えるテキスト、およびコード、整形済み、テキストエリア、編集可能な要素の内部コンテンツは意図的にスキップされます。
+- **一部のテキストしか翻訳されない:** 選択した辞書に正確な英語テキストがキーとして存在することを確認してください。1,000 文字を超えるテキスト、およびコード、整形済み、テキストエリア、編集可能な要素の内部コンテンツは意図的にスキップされます。
 - **ビルドに `no html files patched` と表示される:** 選択した LiteLLM バージョンでエクスポート済み UI ディレクトリが移動されています。`OUT` を `patch_ui.py` で更新するのは、その LiteLLM イメージ内の新しいパスを確認した後だけにしてください。
 - **ビルドが言語を拒否する:** `en`、`ja`、`ko`、`zh-CN`、`zh-TW` のいずれかを正確に指定してください。大文字と小文字、および `_`／`-` の違いは正規化されます。
 

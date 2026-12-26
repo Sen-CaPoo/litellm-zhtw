@@ -863,8 +863,8 @@ a.mini-btn:hover { text-decoration: none; color: var(--brand); border-color: var
 3. 在專案資料夾建立 zhtw/，放入 dict.json、inject.js、patch_ui.py。
 4. 建立（或修改）專案根目錄的 Dockerfile，內容只有三行：
      FROM ghcr.io/berriai/litellm:&lt;我目前的版本號&gt;
-     COPY zhtw/ /zhtw/
-     RUN python /zhtw/patch_ui.py &amp;&amp; rm -rf /zhtw
+     COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+     RUN python /tmp/zhtw/patch_ui.py &amp;&amp; rm -rf /tmp/zhtw
 5. 如果我用 docker compose：把 litellm 服務改成
      build: .
      image: litellm-zhtw:&lt;我目前的版本號&gt;
@@ -1088,8 +1088,8 @@ a.mini-btn:hover { text-decoration: none; color: var(--brand); border-color: var
               <pre><code class="lang-dockerfile" id="src-dockerfile" data-file="Dockerfile"># 以官方 image 為基底（建議釘住版本號，不要用 latest）
 FROM ghcr.io/berriai/litellm:v1.93.0
 
-COPY zhtw/ /zhtw/
-RUN python /zhtw/patch_ui.py &amp;&amp; rm -rf /zhtw</code></pre>
+COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+RUN python /tmp/zhtw/patch_ui.py &amp;&amp; rm -rf /tmp/zhtw</code></pre>
             </figure>
             <p>只做兩件事：把 <code>zhtw/</code> 複製進去、執行裝訂工人（裝完就刪掉，不留在映像檔裡）。</p>
             <div class="note warn">

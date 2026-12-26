@@ -2,7 +2,7 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.108.3-5b5bd6)
+![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.115.1-5b5bd6)
 ![UI languages](https://img.shields.io/badge/UI_languages-5-0f766e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -56,7 +56,7 @@ Replace `ja` with `en`, `ko`, `zh-CN`, or `zh-TW`. Use the resulting image where
 you currently use the official LiteLLM image; your existing LiteLLM command,
 configuration, database, and environment variables can stay the same.
 
-This repository currently pins the base image to `ghcr.io/berriai/litellm:v1.108.3`.
+This repository currently pins the base image to `ghcr.io/berriai/litellm:v1.115.1`.
 To use another LiteLLM release, change only the `FROM` line in [`Dockerfile`](Dockerfile),
 then rebuild and check the Admin UI.
 
@@ -104,8 +104,8 @@ Dockerfile that extends LiteLLM:
 FROM ghcr.io/berriai/litellm:<your-version>
 
 ARG LITELLM_UI_LANG=zh-TW
-COPY zhtw/ /zhtw/
-RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /zhtw/patch_ui.py && rm -rf /zhtw
+COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /tmp/zhtw/patch_ui.py && rm -rf /tmp/zhtw
 ```
 
 Build it with the desired language:
@@ -122,11 +122,13 @@ build and prints the five accepted values.
 
 1. [`patch_ui.py`](zhtw/patch_ui.py) selects one dictionary from
    `LITELLM_UI_LANG` during the image build.
-2. It embeds the dictionary and [`inject.js`](zhtw/inject.js) into every exported
+2. It translates LiteLLM's own i18next text bundle in place, including templates such as
+   `{{count}} models`. Most dashboard text comes from this bundle since LiteLLM v1.110.
+3. It embeds the dictionary and [`inject.js`](zhtw/inject.js) into every exported
    LiteLLM UI HTML file and sets the page language.
-3. In the browser, exact text and common attributes are translated. A
+4. In the browser, the remaining exact text and common attributes are translated. A
    `MutationObserver` also handles UI content rendered later.
-4. Dynamic counts such as `Page 2 of 5` use language-specific templates stored in
+5. Dynamic counts such as `Page 2 of 5` use language-specific templates stored in
    the same dictionary files.
 
 The build stops if no LiteLLM UI HTML file is found. This makes an upstream directory
@@ -165,7 +167,7 @@ validator before rebuilding, then check the affected screen:
 python scripts/validate_i18n.py
 ```
 
-The current dictionaries target the UI bundled with LiteLLM `v1.108.3`. A newer
+The current dictionaries target the UI bundled with LiteLLM `v1.115.1`. A newer
 LiteLLM version can introduce new English strings; those strings will remain English
 until their keys are added to every dictionary.
 
@@ -174,7 +176,7 @@ until their keys are added to every dictionary.
 - **The UI is still in the previous language:** rebuild the image, recreate the
   container, then hard-refresh the browser.
 - **Only some text is translated:** confirm the exact English text exists as a key in
-  the selected dictionary. Text longer than 300 characters and content inside code,
+  the selected dictionary. Text longer than 1,000 characters and content inside code,
   preformatted, text-area, or editable elements is intentionally skipped.
 - **The build says `no html files patched`:** the selected LiteLLM version moved its
   exported UI directory. Update `OUT` in `patch_ui.py` only after confirming the new

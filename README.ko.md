@@ -2,7 +2,7 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.108.3-5b5bd6)
+![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.115.1-5b5bd6)
 ![UI languages](https://img.shields.io/badge/UI_languages-5-0f766e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -53,7 +53,7 @@ docker build --build-arg LITELLM_UI_LANG=ja -t litellm-i18n:ja .
 `ja`를 `en`, `ko`, `zh-CN` 또는 `zh-TW`로 바꾸세요. 현재 공식 LiteLLM 이미지를 사용하는 곳에
 결과 이미지를 사용하면 됩니다. 기존 LiteLLM 명령, 구성, 데이터베이스 및 환경 변수는 그대로 유지할 수 있습니다.
 
-이 저장소는 현재 기본 이미지를 `ghcr.io/berriai/litellm:v1.108.3`으로 고정합니다.
+이 저장소는 현재 기본 이미지를 `ghcr.io/berriai/litellm:v1.115.1`으로 고정합니다.
 다른 LiteLLM 릴리스를 사용하려면 [`Dockerfile`](Dockerfile)의 `FROM` 줄만 변경한 뒤,
 다시 빌드하고 Admin UI를 확인하세요.
 
@@ -99,8 +99,8 @@ docker compose up -d litellm
 FROM ghcr.io/berriai/litellm:<your-version>
 
 ARG LITELLM_UI_LANG=zh-TW
-COPY zhtw/ /zhtw/
-RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /zhtw/patch_ui.py && rm -rf /zhtw
+COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /tmp/zhtw/patch_ui.py && rm -rf /tmp/zhtw
 ```
 
 원하는 언어로 빌드합니다.
@@ -115,9 +115,10 @@ docker build --build-arg LITELLM_UI_LANG=ko -t my-litellm:ko .
 ## 작동 방식
 
 1. [`patch_ui.py`](zhtw/patch_ui.py)가 이미지 빌드 중 `LITELLM_UI_LANG`에서 사전 하나를 선택합니다.
-2. 사전과 [`inject.js`](zhtw/inject.js)를 내보낸 모든 LiteLLM UI HTML 파일에 삽입하고 페이지 언어를 설정합니다.
-3. 브라우저에서 정확히 일치하는 텍스트와 일반적인 속성을 번역합니다. `MutationObserver`는 나중에 렌더링되는 UI 콘텐츠도 처리합니다.
-4. `Page 2 of 5`와 같은 동적 개수는 동일한 사전 파일에 저장된 언어별 템플릿을 사용합니다.
+2. LiteLLM에 내장된 i18next 텍스트 리소스를 `{{count}} models` 같은 템플릿까지 포함하여 직접 번역합니다. LiteLLM v1.110부터 대부분의 UI 텍스트가 이 리소스에 있습니다.
+3. 사전과 [`inject.js`](zhtw/inject.js)를 내보낸 모든 LiteLLM UI HTML 파일에 삽입하고 페이지 언어를 설정합니다.
+4. 브라우저에서 나머지 정확히 일치하는 텍스트와 일반적인 속성을 번역합니다. `MutationObserver`는 나중에 렌더링되는 UI 콘텐츠도 처리합니다.
+5. `Page 2 of 5`와 같은 동적 개수는 동일한 사전 파일에 저장된 언어별 템플릿을 사용합니다.
 
 LiteLLM UI HTML 파일을 찾지 못하면 빌드가 중단됩니다. 따라서 업그레이드 중 업스트림 디렉터리가 변경되면
 번역되지 않은 이미지를 조용히 생성하는 대신 변경 사실을 확인할 수 있습니다.
@@ -154,13 +155,13 @@ LiteLLM UI HTML 파일을 찾지 못하면 빌드가 중단됩니다. 따라서 
 python scripts/validate_i18n.py
 ```
 
-현재 사전은 LiteLLM `v1.108.3`에 번들된 UI를 대상으로 합니다. 이후 LiteLLM 버전에는 새 영어 문자열이
+현재 사전은 LiteLLM `v1.115.1`에 번들된 UI를 대상으로 합니다. 이후 LiteLLM 버전에는 새 영어 문자열이
 추가될 수 있으며, 해당 키가 모든 사전에 추가될 때까지는 영어로 유지됩니다.
 
 ## 문제 해결
 
 - **UI가 이전 언어로 표시됩니다:** 이미지를 다시 빌드하고 컨테이너를 다시 생성한 뒤 브라우저를 강력 새로고침하세요.
-- **일부 텍스트만 번역됩니다:** 선택한 사전에 정확한 영어 텍스트가 키로 있는지 확인하세요. 300자를 초과하는 텍스트와 코드, 서식이 지정된 텍스트, 텍스트 영역 또는 편집 가능한 요소 내부의 콘텐츠는 의도적으로 건너뜁니다.
+- **일부 텍스트만 번역됩니다:** 선택한 사전에 정확한 영어 텍스트가 키로 있는지 확인하세요. 1,000자를 초과하는 텍스트와 코드, 서식이 지정된 텍스트, 텍스트 영역 또는 편집 가능한 요소 내부의 콘텐츠는 의도적으로 건너뜁니다.
 - **빌드에 `no html files patched`가 표시됩니다:** 선택한 LiteLLM 버전에서 내보낸 UI 디렉터리가 이동했습니다. 해당 LiteLLM 이미지에서 새 경로를 확인한 후에만 `patch_ui.py`의 `OUT`을 업데이트하세요.
 - **빌드가 언어를 거부합니다:** 정확히 `en`, `ja`, `ko`, `zh-CN` 또는 `zh-TW`를 사용하세요. 대소문자와 `_`/`-` 차이는 정규화됩니다.
 
