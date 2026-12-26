@@ -2,7 +2,7 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.108.3-5b5bd6)
+![LiteLLM version](https://img.shields.io/badge/LiteLLM-v1.115.1-5b5bd6)
 ![UI languages](https://img.shields.io/badge/UI_languages-5-0f766e)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -46,7 +46,7 @@ docker build --build-arg LITELLM_UI_LANG=ja -t litellm-i18n:ja .
 
 将 `ja` 替换为 `en`、`ko`、`zh-CN` 或 `zh-TW`。可在当前使用官方 LiteLLM 镜像的任何位置使用生成的镜像；现有的 LiteLLM 命令、配置、数据库和环境变量均可保持不变。
 
-本仓库当前将基础镜像固定为 `ghcr.io/berriai/litellm:v1.108.3`。如需使用其他 LiteLLM 版本，只需修改 [`Dockerfile`](Dockerfile) 中的 `FROM` 行，然后重新构建并检查 Admin UI。
+本仓库当前将基础镜像固定为 `ghcr.io/berriai/litellm:v1.115.1`。如需使用其他 LiteLLM 版本，只需修改 [`Dockerfile`](Dockerfile) 中的 `FROM` 行，然后重新构建并检查 Admin UI。
 
 ### 使用附带的 Docker Compose 示例
 
@@ -86,8 +86,8 @@ docker compose up -d litellm
 FROM ghcr.io/berriai/litellm:<your-version>
 
 ARG LITELLM_UI_LANG=zh-TW
-COPY zhtw/ /zhtw/
-RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /zhtw/patch_ui.py && rm -rf /zhtw
+COPY --chown=65532:65532 zhtw/ /tmp/zhtw/
+RUN LITELLM_UI_LANG="$LITELLM_UI_LANG" python /tmp/zhtw/patch_ui.py && rm -rf /tmp/zhtw
 ```
 
 使用所需语言构建：
@@ -101,9 +101,10 @@ docker build --build-arg LITELLM_UI_LANG=ko -t my-litellm:ko .
 ## 工作原理
 
 1. [`patch_ui.py`](zhtw/patch_ui.py) 在镜像构建期间根据 `LITELLM_UI_LANG` 选择一个字典。
-2. 它会将字典和 [`inject.js`](zhtw/inject.js) 嵌入每个导出的 LiteLLM UI HTML 文件，并设置页面语言。
-3. 在浏览器中，会翻译完全匹配的文本和常见属性。`MutationObserver` 还会处理稍后渲染的 UI 内容。
-4. `Page 2 of 5` 等动态计数使用存储在同一字典文件中的特定语言模板。
+2. 它会直接翻译 LiteLLM 内置的 i18next 文本资源，包括 `{{count}} models` 这类模板。自 LiteLLM v1.110 起，大部分界面文本都来自该资源。
+3. 它会将字典和 [`inject.js`](zhtw/inject.js) 嵌入每个导出的 LiteLLM UI HTML 文件，并设置页面语言。
+4. 在浏览器中，会翻译其余完全匹配的文本和常见属性。`MutationObserver` 还会处理稍后渲染的 UI 内容。
+5. `Page 2 of 5` 等动态计数使用存储在同一字典文件中的特定语言模板。
 
 如果未找到 LiteLLM UI HTML 文件，构建会停止。这会让上游目录变更在升级时显现，而不会悄然生成未翻译的镜像。
 
@@ -138,12 +139,12 @@ docker build --build-arg LITELLM_UI_LANG=ko -t my-litellm:ko .
 python scripts/validate_i18n.py
 ```
 
-当前字典面向 LiteLLM `v1.108.3` 附带的 UI。较新的 LiteLLM 版本可能引入新的英文字符串；在将其键添加到每个字典前，这些字符串会保持英文。
+当前字典面向 LiteLLM `v1.115.1` 附带的 UI。较新的 LiteLLM 版本可能引入新的英文字符串；在将其键添加到每个字典前，这些字符串会保持英文。
 
 ## 故障排除
 
 - **UI 仍为之前的语言：**重新构建镜像、重新创建容器，然后在浏览器中强制刷新。
-- **只有部分文本被翻译：**确认所选字典中存在作为键的精确英文文本。超过 300 个字符的文本，以及代码、预格式化、文本区域或可编辑元素内的内容会被有意跳过。
+- **只有部分文本被翻译：**确认所选字典中存在作为键的精确英文文本。超过 1,000 个字符的文本，以及代码、预格式化、文本区域或可编辑元素内的内容会被有意跳过。
 - **构建提示 `no html files patched`：**所选 LiteLLM 版本移动了其导出的 UI 目录。仅在该 LiteLLM 镜像中确认新路径后，再更新 `patch_ui.py` 中的 `OUT`。
 - **构建拒绝语言：**请严格使用 `en`、`ja`、`ko`、`zh-CN` 或 `zh-TW`。字母大小写和 `_`/`-` 差异会被标准化。
 
